@@ -1,0 +1,14 @@
+# AUR packages to build and host in [arch-repo]
+# One package name per line. Blank lines and # comments are ignored.
+# Cross-AUR dependencies between listed packages are ordered automatically.
+
+dashbeam-bin
+deskify-bin
+ibus-m17n
+kora-icon-theme
+morphe-desktop
+plymouth-theme-monoarch-refined
+t3code-bin
+tmog-bin
+ufw-docker
+voxtype-bin
