@@ -1,0 +1,76 @@
+name: Build Arch Repo
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: "Rebuild all packages even if versions match"
+        type: boolean
+        default: false
+      packages:
+        description: "Optional space/comma-separated packages to force rebuild"
+        type: string
+        default: ""
+  push:
+    branches:
+      - main
+    paths:
+      - "packages.txt"
+      - "package.env"
+      - "pkgbuilds/**"
+      - "scripts/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-arch-repo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+
+    steps:
+      - name: Prepare Arch container
+        run: |
+          pacman -Sy --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm git github-cli gnupg sudo python
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+          sed -i "s/^#*MAKEFLAGS=.*/MAKEFLAGS=\"-j\$(nproc)\"/" /etc/makepkg.conf
+          sed -i "s/ debug / !debug /g; s/(debug /(!debug /g; s/ debug)/ !debug)/g" /etc/makepkg.conf
+          sed -i "s/^#*PKGEXT=.*/PKGEXT='.pkg.tar.zst'/" /etc/makepkg.conf
+
+      - uses: actions/checkout@v4
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEYID: ${{ secrets.GPG_KEYID }}
+        run: |
+          install -d -m 700 -o builder -g builder /home/builder/.gnupg
+          printf 'allow-loopback-pinentry\n' > /home/builder/.gnupg/gpg-agent.conf
+          printf 'pinentry-mode loopback\n' > /home/builder/.gnupg/gpg.conf
+          chown -R builder:builder /home/builder/.gnupg
+          chmod 600 /home/builder/.gnupg/gpg-agent.conf /home/builder/.gnupg/gpg.conf
+          sudo -u builder gpg --batch --import <<< "$GPG_PRIVATE_KEY"
+          sudo -u builder gpg --import-ownertrust <<< "${GPG_KEYID}:6:"
+
+      - name: Build and publish repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GPG_KEYID: ${{ secrets.GPG_KEYID }}
+          REPO_NAME: arch-repo
+          RELEASE_TAG: latest
+          FORCE_REBUILD: ${{ inputs.force_rebuild || 'false' }}
+          FORCE_PACKAGES: ${{ inputs.packages || '' }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 "$GITHUB_WORKSPACE/scripts/build.py"
