@@ -4,6 +4,7 @@
 
 dashbeam-bin
 deskify-bin
+gopreload-git
 ibus-m17n
 kora-icon-theme
 morphe-desktop
