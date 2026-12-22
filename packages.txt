@@ -4,6 +4,7 @@
 
 dashbeam-bin
 deskify-bin
+footage
 gopreload-git
 ibus-m17n
 kora-icon-theme
