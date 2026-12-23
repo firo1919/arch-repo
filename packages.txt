@@ -6,6 +6,7 @@ dashbeam-bin
 deskify-bin
 footage
 gopreload-git
+gstreamer-svt-av1
 ibus-m17n
 kora-icon-theme
 morphe-desktop
